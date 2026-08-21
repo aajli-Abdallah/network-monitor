@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    database-platform: org.hibernate.dialect.H2Dialect
+    show-sql: false
+
+  flyway:
+    enabled: false    # Use Hibernate DDL for tests; skip Flyway migrations
+
+security:
+  admin:
+    username: admin
+    password: admin
+
+scanner:
+  cron: "0 0 3 * * *"   # Disable auto-scan during tests (3am daily)
+  port-range-start: 1
+  port-range-end: 100     # Short range for faster test runs
+  port-timeout-ms: 100
+
+logging:
+  level:
+    com.networkmonitor: DEBUG

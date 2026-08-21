@@ -1,0 +1,11 @@
+target/
+*.class
+*.jar
+*.war
+.git/
+.gitignore
+.dockerignore
+*.md
+docker-compose*.yml
+.env
+.env.*

@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Network Monitor</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+    <style>
+        :root {
+            --nm-primary: #0d6efd;
+            --nm-bg: #0f1117;
+            --nm-card: #1a1d27;
+            --nm-border: #2d3145;
+            --nm-text-muted: #8b91a7;
+        }
+
+        body {
+            background-color: var(--nm-bg);
+            color: #e2e8f0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            min-height: 100vh;
+        }
+
+        .navbar-brand { font-weight: 700; letter-spacing: -0.5px; }
+
+        .stat-card {
+            background: var(--nm-card);
+            border: 1px solid var(--nm-border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: transform 0.15s;
+        }
+        .stat-card:hover { transform: translateY(-2px); }
+        .stat-card .value { font-size: 2.5rem; font-weight: 700; line-height: 1; }
+        .stat-card .label { color: var(--nm-text-muted); font-size: 0.85rem; margin-top: 0.3rem; }
+
+        .card-dark {
+            background: var(--nm-card);
+            border: 1px solid var(--nm-border);
+            border-radius: 12px;
+        }
+
+        .table-dark {
+            --bs-table-bg: transparent;
+            --bs-table-striped-bg: rgba(255,255,255,0.02);
+            --bs-table-hover-bg: rgba(255,255,255,0.04);
+        }
+
+        .badge-online  { background: #0d5c2e; color: #4ade80; }
+        .badge-offline { background: #5c1c1c; color: #f87171; }
+        .badge-unknown { background: #3b3b1a; color: #facc15; }
+        .badge-running    { background: #1a3a5c; color: #60a5fa; }
+        .badge-completed  { background: #0d5c2e; color: #4ade80; }
+        .badge-failed     { background: #5c1c1c; color: #f87171; }
+
+        .status-dot {
+            display: inline-block;
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+        .dot-online  { background: #4ade80; box-shadow: 0 0 6px #4ade80; animation: pulse 2s infinite; }
+        .dot-offline { background: #f87171; }
+        .dot-unknown { background: #facc15; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50%       { opacity: 0.5; }
+        }
+
+        .port-badge {
+            display: inline-block;
+            background: rgba(13,110,253,0.15);
+            border: 1px solid rgba(13,110,253,0.3);
+            color: #60a5fa;
+            border-radius: 4px;
+            padding: 1px 6px;
+            font-size: 0.75rem;
+            margin: 1px;
+        }
+
+        .section-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--nm-text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 1rem;
+        }
+
+        .scan-btn {
+            background: linear-gradient(135deg, #0d6efd, #0099cc);
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            padding: 0.5rem 1.5rem;
+            transition: opacity 0.15s;
+        }
+        .scan-btn:hover:not(:disabled) { opacity: 0.85; }
+        .scan-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .navbar { background: #12151f; border-bottom: 1px solid var(--nm-border); }
+
+        #toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 9999; }
+        .nm-toast {
+            background: var(--nm-card);
+            border: 1px solid var(--nm-border);
+            border-radius: 8px;
+            padding: 0.75rem 1.25rem;
+            margin-top: 0.5rem;
+            min-width: 250px;
+            animation: slideIn 0.2s ease;
+        }
+        @keyframes slideIn { from { transform: translateX(50px); opacity: 0; } }
+
+        .spinner-ring {
+            display: inline-block;
+            width: 16px; height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .empty-state {
+            text-align: center;
+            color: var(--nm-text-muted);
+            padding: 3rem 1rem;
+        }
+        .empty-state i { font-size: 3rem; opacity: 0.3; margin-bottom: 1rem; display: block; }
+
+        thead th {
+            background: rgba(255,255,255,0.03);
+            color: var(--nm-text-muted);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-color: var(--nm-border) !important;
+            padding: 0.75rem 1rem;
+        }
+        tbody td { border-color: var(--nm-border) !important; padding: 0.75rem 1rem; vertical-align: middle; }
+
+        .refresh-info { color: var(--nm-text-muted); font-size: 0.8rem; }
+        .tab-content { padding-top: 1.5rem; }
+        .nav-tabs { border-color: var(--nm-border); }
+        .nav-tabs .nav-link { color: var(--nm-text-muted); border-color: transparent; }
+        .nav-tabs .nav-link.active { color: white; background: var(--nm-card); border-color: var(--nm-border) var(--nm-border) var(--nm-card); }
+    </style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-dark px-4 py-3">
+    <div class="d-flex align-items-center gap-3">
+        <span class="navbar-brand mb-0">
+            <i class="bi bi-radar text-primary me-2"></i>Network Monitor
+        </span>
+        <span class="badge bg-secondary" id="version-badge">v1.0</span>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+        <span class="refresh-info">
+            <i class="bi bi-arrow-repeat me-1"></i>Auto-refresh: <span id="countdown">30s</span>
+        </span>
+        <button class="btn scan-btn text-white" id="scan-btn" onclick="triggerScan()">
+            <i class="bi bi-play-fill me-1"></i>Scan Now
+        </button>
+        <a href="/swagger-ui.html" target="_blank" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-code-slash me-1"></i>API Docs
+        </a>
+    </div>
+</nav>
+
+<div class="container-fluid px-4 py-4">
+
+    <!-- Stats Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3 col-lg-2">
+            <div class="stat-card">
+                <div class="value text-primary" id="stat-total">—</div>
+                <div class="label"><i class="bi bi-hdd-network me-1"></i>Total Devices</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3 col-lg-2">
+            <div class="stat-card">
+                <div class="value text-success" id="stat-online">—</div>
+                <div class="label"><i class="bi bi-wifi me-1"></i>Online</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3 col-lg-2">
+            <div class="stat-card">
+                <div class="value text-danger" id="stat-offline">—</div>
+                <div class="label"><i class="bi bi-wifi-off me-1"></i>Offline</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3 col-lg-2">
+            <div class="stat-card">
+                <div class="value text-warning" id="stat-scans">—</div>
+                <div class="label"><i class="bi bi-clock-history me-1"></i>Scans Today</div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-4">
+            <div class="stat-card h-100">
+                <div class="label mb-1"><i class="bi bi-activity me-1"></i>Last Scan</div>
+                <div id="last-scan-info" class="small">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <ul class="nav nav-tabs mb-0" id="main-tabs">
+        <li class="nav-item">
+            <a class="nav-link active" data-bs-toggle="tab" href="#tab-devices">
+                <i class="bi bi-pc-display me-1"></i>Devices
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="tab" href="#tab-history">
+                <i class="bi bi-clock-history me-1"></i>Scan History
+            </a>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Devices Tab -->
+        <div class="tab-pane fade show active" id="tab-devices">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="section-title mb-0">All Devices</div>
+                <div class="d-flex gap-2">
+                    <input type="text" class="form-control form-control-sm bg-dark text-white border-secondary"
+                           placeholder="Filter..." id="device-filter" style="width:200px" oninput="filterDevices()"/>
+                    <select class="form-select form-select-sm bg-dark text-white border-secondary"
+                            id="status-filter" style="width:130px" onchange="filterDevices()">
+                        <option value="">All Statuses</option>
+                        <option value="ONLINE">Online</option>
+                        <option value="OFFLINE">Offline</option>
+                        <option value="UNKNOWN">Unknown</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-dark">
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover mb-0" id="devices-table">
+                        <thead>
+                            <tr>
+                                <th>Status</th>
+                                <th>IP Address</th>
+                                <th>MAC Address</th>
+                                <th>Hostname</th>
+                                <th>Vendor</th>
+                                <th>Open Ports</th>
+                                <th>Latency</th>
+                                <th>Last Seen</th>
+                            </tr>
+                        </thead>
+                        <tbody id="devices-tbody">
+                            <tr><td colspan="8" class="text-center text-muted py-4">
+                                <span class="spinner-ring"></span> Loading...
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scan History Tab -->
+        <div class="tab-pane fade" id="tab-history">
+            <div class="section-title">Scan History</div>
+            <div class="card-dark">
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Started At</th>
+                                <th>Subnet</th>
+                                <th>Devices Found</th>
+                                <th>Online</th>
+                                <th>Open Ports</th>
+                                <th>Duration</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-tbody">
+                            <tr><td colspan="7" class="text-center text-muted py-4">
+                                <span class="spinner-ring"></span> Loading...
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // ── State ────────────────────────────────────────────────────────────────
+    let allDevices = [];
+    let countdown = 30;
+    let countdownInterval;
+
+    // ── API helpers ──────────────────────────────────────────────────────────
+    async function apiFetch(url) {
+        const res = await fetch(url, {
+            headers: { 'Authorization': 'Basic ' + btoa('admin:admin') }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    }
+
+    // ── Bootstrap / refresh ──────────────────────────────────────────────────
+    async function refreshAll() {
+        await Promise.allSettled([loadStats(), loadDevices(), loadHistory()]);
+    }
+
+    function startCountdown() {
+        clearInterval(countdownInterval);
+        countdown = 30;
+        document.getElementById('countdown').textContent = countdown + 's';
+        countdownInterval = setInterval(() => {
+            countdown--;
+            document.getElementById('countdown').textContent = countdown + 's';
+            if (countdown <= 0) {
+                refreshAll();
+                countdown = 30;
+            }
+        }, 1000);
+    }
+
+    // ── Stats ────────────────────────────────────────────────────────────────
+    async function loadStats() {
+        try {
+            const s = await apiFetch('/api/dashboard/stats');
+            document.getElementById('stat-total').textContent   = s.totalDevices ?? 0;
+            document.getElementById('stat-online').textContent  = s.onlineDevices ?? 0;
+            document.getElementById('stat-offline').textContent = s.offlineDevices ?? 0;
+            document.getElementById('stat-scans').textContent   = s.scansToday ?? 0;
+
+            const scan = s.latestScan;
+            const el = document.getElementById('last-scan-info');
+            if (scan) {
+                const age = scan.completedAt ? timeAgo(scan.completedAt) : 'in progress';
+                const badge = statusBadge(scan.status);
+                el.innerHTML = `
+                    ${badge} ${age}<br>
+                    <span class="text-muted">${scan.subnet ?? ''} &bull;
+                    ${scan.devicesFound ?? 0} devices &bull;
+                    ${scan.portsScanned ?? 0} ports &bull;
+                    ${scan.durationSeconds ?? 0}s</span>`;
+            } else {
+                el.textContent = 'No scans yet — click Scan Now!';
+            }
+        } catch (e) {
+            console.error('Stats load error:', e);
+        }
+    }
+
+    // ── Devices ──────────────────────────────────────────────────────────────
+    async function loadDevices() {
+        try {
+            const data = await apiFetch('/api/devices?size=200&sort=status,asc&sort=ipAddress,asc');
+            allDevices = data.content ?? data;
+            renderDevices(allDevices);
+        } catch (e) {
+            document.getElementById('devices-tbody').innerHTML =
+                `<tr><td colspan="8" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>${e.message}</td></tr>`;
+        }
+    }
+
+    function renderDevices(devices) {
+        const tbody = document.getElementById('devices-tbody');
+        if (!devices || devices.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8">
+                <div class="empty-state"><i class="bi bi-hdd-network"></i>No devices found yet.<br>Click <strong>Scan Now</strong> to discover devices.</div>
+            </td></tr>`;
+            return;
+        }
+        tbody.innerHTML = devices.map(d => {
+            const dotClass = 'dot-' + (d.status || 'unknown').toLowerCase();
+            const ports = (d.openPorts || [])
+                .map(p => `<span class="port-badge" title="${p.serviceName || ''}">${p.portNumber}${p.serviceName ? '/' + p.serviceName.split(' ')[0] : ''}</span>`)
+                .join('') || '<span class="text-muted small">—</span>';
+            const latency = d.responseTimeMs != null ? `<span class="text-success">${d.responseTimeMs}ms</span>` : '<span class="text-muted">—</span>';
+            const hostname = d.alias ? `<strong>${d.alias}</strong>${d.hostname ? `<br><small class="text-muted">${d.hostname}</small>` : ''}` : (d.hostname || '<span class="text-muted">—</span>');
+            return `<tr>
+                <td><span class="status-dot ${dotClass}"></span>${capitalize(d.status)}</td>
+                <td><code>${d.ipAddress}</code></td>
+                <td><code class="text-muted">${d.macAddress || '—'}</code></td>
+                <td>${hostname}</td>
+                <td>${d.vendor || '<span class="text-muted">—</span>'}</td>
+                <td>${ports}</td>
+                <td>${latency}</td>
+                <td class="text-muted small">${d.lastSeen ? timeAgo(d.lastSeen) : '—'}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    function filterDevices() {
+        const text   = document.getElementById('device-filter').value.toLowerCase();
+        const status = document.getElementById('status-filter').value;
+        const filtered = allDevices.filter(d => {
+            const matchText = !text || [d.ipAddress, d.macAddress, d.hostname, d.vendor, d.alias]
+                .some(f => f && f.toLowerCase().includes(text));
+            const matchStatus = !status || d.status === status;
+            return matchText && matchStatus;
+        });
+        renderDevices(filtered);
+    }
+
+    // ── History ──────────────────────────────────────────────────────────────
+    async function loadHistory() {
+        try {
+            const data = await apiFetch('/api/scans?size=20');
+            const sessions = data.content ?? data;
+            const tbody = document.getElementById('history-tbody');
+            if (!sessions || sessions.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><i class="bi bi-clock-history"></i>No scan history yet.</div></td></tr>`;
+                return;
+            }
+            tbody.innerHTML = sessions.map(s => `<tr>
+                <td class="small">${formatDate(s.startedAt)}</td>
+                <td><code>${s.subnet || '—'}</code></td>
+                <td>${s.devicesFound ?? 0}</td>
+                <td><span class="text-success">${s.devicesOnline ?? 0}</span></td>
+                <td>${s.portsScanned ?? 0}</td>
+                <td>${s.durationSeconds != null ? s.durationSeconds + 's' : '—'}</td>
+                <td>${statusBadge(s.status)}</td>
+            </tr>`).join('');
+        } catch (e) {
+            document.getElementById('history-tbody').innerHTML =
+                `<tr><td colspan="7" class="text-center text-danger">${e.message}</td></tr>`;
+        }
+    }
+
+    // ── Scan trigger ─────────────────────────────────────────────────────────
+    async function triggerScan() {
+        const btn = document.getElementById('scan-btn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-ring"></span> Scanning...';
+        showToast('info', 'Scan started — this may take a minute...');
+        try {
+            await apiFetch('/api/scans/trigger');
+            pollScanStatus();
+        } catch (e) {
+            showToast('error', 'Failed to start scan: ' + e.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Scan Now';
+        }
+    }
+
+    async function pollScanStatus() {
+        const poll = setInterval(async () => {
+            try {
+                const status = await apiFetch('/api/scans/status');
+                if (!status.scanning) {
+                    clearInterval(poll);
+                    const btn = document.getElementById('scan-btn');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Scan Now';
+                    showToast('success', 'Scan complete!');
+                    refreshAll();
+                }
+            } catch (e) { clearInterval(poll); }
+        }, 3000);
+    }
+
+    // ── Utilities ────────────────────────────────────────────────────────────
+    function statusBadge(status) {
+        const cls = { ONLINE: 'badge-online', OFFLINE: 'badge-offline', UNKNOWN: 'badge-unknown',
+                      RUNNING: 'badge-running', COMPLETED: 'badge-completed', FAILED: 'badge-failed' };
+        return `<span class="badge ${cls[status] || 'bg-secondary'}">${status}</span>`;
+    }
+
+    function capitalize(s) {
+        return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '—';
+    }
+
+    function timeAgo(dateStr) {
+        const diff = Math.floor((Date.now() - new Date(dateStr)) / 1000);
+        if (diff < 60) return 'just now';
+        if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+        if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+        return Math.floor(diff / 86400) + 'd ago';
+    }
+
+    function formatDate(dateStr) {
+        if (!dateStr) return '—';
+        return new Date(dateStr).toLocaleString(undefined, {
+            month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+    }
+
+    function showToast(type, message) {
+        const container = document.getElementById('toast-container');
+        const icons = { success: 'bi-check-circle-fill text-success', error: 'bi-x-circle-fill text-danger', info: 'bi-info-circle-fill text-primary' };
+        const toast = document.createElement('div');
+        toast.className = 'nm-toast';
+        toast.innerHTML = `<i class="bi ${icons[type] || 'bi-info'} me-2"></i>${message}`;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 4000);
+    }
+
+    // ── Init ─────────────────────────────────────────────────────────────────
+    refreshAll();
+    startCountdown();
+</script>
+</body>
+</html>
