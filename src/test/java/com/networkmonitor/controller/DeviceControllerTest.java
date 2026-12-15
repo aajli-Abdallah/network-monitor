@@ -35,7 +35,7 @@ class DeviceControllerTest {
     void setUp() {
         deviceRepository.deleteAll();
         testDevice = deviceRepository.save(Device.builder()
-                .ipAddress("10.0.0.1")
+                .ipAddress("192.0.2.1")
                 .macAddress("aa:bb:cc:dd:ee:ff")
                 .hostname("test-host.local")
                 .vendor("Test Vendor")
@@ -50,7 +50,7 @@ class DeviceControllerTest {
         mockMvc.perform(get("/api/devices"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(greaterThanOrEqualTo(1))))
-                .andExpect(jsonPath("$.content[0].ipAddress", is("10.0.0.1")));
+                .andExpect(jsonPath("$.content[0].ipAddress", is("192.0.2.1")));
     }
 
     @Test
@@ -64,7 +64,7 @@ class DeviceControllerTest {
     void getDeviceById_existingDevice_returnsDevice() throws Exception {
         mockMvc.perform(get("/api/devices/" + testDevice.getId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ipAddress", is("10.0.0.1")))
+                .andExpect(jsonPath("$.ipAddress", is("192.0.2.1")))
                 .andExpect(jsonPath("$.macAddress", is("aa:bb:cc:dd:ee:ff")))
                 .andExpect(jsonPath("$.status", is("ONLINE")));
     }
